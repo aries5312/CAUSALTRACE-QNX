@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CAUSALTRACE | Automotive Failure Analysis</title>
+<style>
+:root{
+  --bg:#0b1118;--panel:#121d28;--panel2:#192735;--line:#2a3b4b;
+  --text:#e8eef4;--muted:#91a2b1;--cyan:#39c6d2;--green:#55d6a5;
+  --amber:#ffbd62;--red:#ff6868;--blue:#82aaff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,Segoe UI,Arial,sans-serif}
+button,input{font:inherit}
+button{cursor:pointer}
+.topbar{padding:25px clamp(18px,4vw,54px);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;background:#0e1720}
+.brand h1{margin:0;color:var(--cyan);letter-spacing:3px;font-size:27px}
+.brand p{margin:7px 0 0;color:var(--muted);font-size:13px}
+.connection{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--amber);display:inline-block}
+.dot.online{background:var(--green);box-shadow:0 0 12px #55d6a577}
+.dot.offline{background:var(--red)}
+main{max-width:1440px;margin:auto;padding:24px clamp(14px,3vw,42px) 55px}
+.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+
+.domain-panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin:0 0 18px}
+.domain-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.domain-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.domain-option{position:relative;display:flex;align-items:flex-start;gap:10px;min-height:82px;padding:13px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text)}
+.domain-option.active{border-color:var(--cyan);box-shadow:inset 0 0 0 1px #39c6d244;background:#12303a}
+.domain-option.disabled{opacity:.42;cursor:not-allowed}
+.domain-option input{margin:3px 0 0;accent-color:var(--cyan)}
+.domain-option strong{display:block;font-size:12px;margin-bottom:5px}
+.domain-option small{display:block;color:var(--muted);font-size:10px;line-height:1.45}
+.domain-option .availability{display:inline-block;margin-top:7px;color:var(--green);font-size:9px;font-weight:800;letter-spacing:.7px}
+.domain-option.disabled .availability{color:var(--muted)}
+.domain-note{margin:11px 0 0;color:var(--muted);font-size:11px;line-height:1.5}
+@media(max-width:900px){.domain-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.domain-options{grid-template-columns:1fr}}
+
+.btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:10px 15px;border-radius:7px;font-weight:600;font-size:13px;transition:.18s}
+.btn:hover{border-color:var(--cyan);transform:translateY(-1px)}
+.btn.primary{background:#12616a;border-color:#238e98;color:#fff}
+.btn:disabled{opacity:.5;cursor:wait;transform:none}
+.status-text{color:var(--muted);font-size:12px;margin-left:auto}
+.workflow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;margin:20px 0}
+.workflow a{padding:13px 10px;text-align:center;text-decoration:none;color:var(--cyan);background:var(--panel);border:1px solid var(--line);border-radius:7px;font-size:11px;font-weight:700;letter-spacing:.5px}
+.workflow a:hover{border-color:var(--cyan);background:var(--panel2)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.card{padding:16px}
+.card .label{color:var(--muted);font-size:10px;letter-spacing:1px;font-weight:700}
+.card .value{font-size:23px;font-weight:750;margin-top:9px}
+.card .sub{color:var(--muted);font-size:11px;margin-top:5px}
+.cyan{color:var(--cyan)}.green{color:var(--green)}.amber{color:var(--amber)}.red{color:var(--red)}
+.panel{padding:20px;margin-top:16px}
+.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+h2{margin:0;color:var(--cyan);font-size:14px;letter-spacing:1.2px}
+h3{font-size:13px;margin:0 0 7px}
+.muted{color:var(--muted);font-size:12px;line-height:1.55}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:20px;font-size:10px;font-weight:800;letter-spacing:.4px;border:1px solid var(--line);white-space:nowrap}
+.pill.pass{color:var(--green);border-color:#2e8066;background:#123329}
+.pill.warn{color:var(--amber);border-color:#80602e;background:#332817}
+.pill.fail{color:var(--red);border-color:#803737;background:#351b20}
+.pill.neutral{color:var(--muted);background:#202c37}
+.pipeline{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.stage{position:relative;text-align:left;padding:14px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);min-height:94px}
+.stage:hover,.stage.selected{border-color:var(--cyan);box-shadow:0 0 0 1px #39c6d244}
+.stage .num{font-size:10px;color:var(--muted)}
+.stage .name{font-size:12px;font-weight:700;margin:8px 0}
+.stage .count{font-size:11px;color:var(--muted)}
+.stage.pass{border-left:3px solid var(--green)}
+.stage.warn{border-left:3px solid var(--amber)}
+.stage.fail{border-left:3px solid var(--red)}
+.detail-box{margin-top:12px;padding:14px;background:#0d151e;border:1px solid var(--line);border-radius:8px;min-height:58px}
+.detail-box pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#cbd8e3;font:11px/1.55 Consolas,monospace;margin:8px 0 0}
+.tabs{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
+.tab{padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--muted);font-size:12px}
+.tab.active{background:#173c46;color:var(--cyan);border-color:#287b85}
+.tab-content{display:none}.tab-content.active{display:block}
+.log-tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.search{min-width:220px;flex:1;padding:9px 11px;background:#0c141c;color:var(--text);border:1px solid var(--line);border-radius:6px;outline:none}
+.search:focus{border-color:var(--cyan)}
+.log-window{height:310px;overflow:auto;background:#080e14;border:1px solid var(--line);border-radius:7px;padding:12px;font:11px/1.6 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#c4d4df}
+.evidence-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.evidence-item{padding:12px;background:var(--panel2);border:1px solid var(--line);border-radius:7px}
+.evidence-item .meta{font-size:11px;color:var(--muted);margin-top:5px}
+.timeline{display:flex;flex-direction:column;gap:8px;max-height:430px;overflow:auto}
+.event{display:grid;grid-template-columns:150px 1fr;gap:12px;padding:11px;background:var(--panel2);border-radius:7px;border-left:3px solid var(--cyan)}
+.event time{font:11px Consolas,monospace;color:var(--cyan)}
+.event p{font:11px/1.5 Consolas,monospace;color:#c7d4df;margin:5px 0 0;overflow-wrap:anywhere}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.result-item{padding:13px;background:var(--panel2);border:1px solid var(--line);border-radius:7px;margin:8px 0}
+.result-item p{font-size:12px;color:var(--muted);line-height:1.5;margin:6px 0 0}
+.conclusion{padding:15px;border:1px solid #80602e;background:#2b2419;border-radius:8px}
+.conclusion strong{color:var(--amber);font-size:12px}
+.empty{color:var(--muted);font-size:12px;padding:15px 0}
+input[type=file]{color:var(--muted);font-size:12px;max-width:100%}
+.footer{color:#657787;text-align:center;font-size:11px;padding:28px 0 0}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}.workflow{grid-template-columns:repeat(3,1fr)}.pipeline{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){main{padding:15px}.grid{grid-template-columns:1fr 1fr}.workflow{grid-template-columns:repeat(2,1fr)}.pipeline,.evidence-list,.two-col{grid-template-columns:1fr}.event{grid-template-columns:1fr;gap:4px}.card .value{font-size:19px}.panel{padding:15px}}
+
+.block-diagram-wrap{overflow-x:auto;padding:18px 8px 12px}
+.block-diagram{display:flex;align-items:stretch;gap:0;min-width:900px}
+.diagram-node{flex:1;min-width:112px;max-width:180px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:13px 10px;text-align:center;position:relative}
+.diagram-node .node-step{font-size:9px;color:var(--muted);letter-spacing:1px;margin-bottom:8px}
+.diagram-node .node-name{font-size:12px;font-weight:800;line-height:1.4;min-height:34px}
+.diagram-node .node-status{font-size:9px;font-weight:800;letter-spacing:.6px;margin-top:10px}
+.diagram-node.pass{border-color:#2f9c70;background:#102b25}
+.diagram-node.fail{border-color:#d45b64;background:#321c22}
+.diagram-node.warn{border-color:#9a8247;background:#302a1c}
+.diagram-node.pass .node-status{color:var(--green)}
+.diagram-node.fail .node-status{color:#ff858b}
+.diagram-node.warn .node-status{color:#e8c36d}
+.diagram-link{flex:0 0 30px;align-self:center;height:2px;background:var(--muted);position:relative;opacity:.75}
+.diagram-link::after{content:"";position:absolute;right:0;top:-4px;border-left:7px solid var(--muted);border-top:5px solid transparent;border-bottom:5px solid transparent}
+.diagram-link.unverified{background:repeating-linear-gradient(90deg,var(--muted) 0 4px,transparent 4px 8px)}
+.diagram-link.unverified::after{border-left-color:var(--muted)}
+.diagram-legend{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0 0;font-size:10px;color:var(--muted)}
+.diagram-legend span{display:inline-flex;align-items:center;gap:6px}
+.legend-dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.diagram-note{font-size:11px;color:var(--muted);line-height:1.55;margin-top:12px}
+
+
+/* Realistic camera data-flow architecture */
+.camera-flow{overflow-x:auto;padding:18px 10px 14px}
+.camera-flow-track{display:flex;align-items:stretch;gap:0;min-width:1050px}
+.camera-flow-node{width:150px;min-height:160px;flex:0 0 150px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(180deg,#1b3040,#142331);padding:13px 11px;display:flex;flex-direction:column;align-items:center;text-align:center;position:relative}
+.camera-flow-node .flow-icon{width:42px;height:42px;border-radius:10px;background:#263f51;display:grid;place-items:center;font-size:21px;margin-bottom:10px}
+.camera-flow-node .flow-title{font-size:12px;font-weight:800;line-height:1.35;min-height:34px}
+.camera-flow-node .flow-subtitle{font-size:10px;line-height:1.4;color:var(--muted);margin-top:6px;min-height:28px}
+.camera-flow-node .flow-status{font-size:9px;font-weight:900;letter-spacing:.7px;margin-top:auto;padding-top:12px}
+.camera-flow-node.pass{border-color:#3c9c78;background:linear-gradient(180deg,#17382f,#142b29)}
+.camera-flow-node.fail{border-color:#d45b64;background:linear-gradient(180deg,#42242a,#2b1c24)}
+.camera-flow-node.warn{border-color:#9a8247}
+.camera-flow-node.pass .flow-status{color:var(--green)}
+.camera-flow-node.fail .flow-status{color:#ff858b}
+.camera-flow-node.warn .flow-status{color:#e8c36d}
+.camera-flow-arrow{flex:0 0 42px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:7px;color:var(--muted)}
+.camera-flow-arrow .shaft{width:30px;height:2px;background:#7f96a8;position:relative}
+.camera-flow-arrow .shaft:after{content:"";position:absolute;right:-1px;top:-4px;border-left:7px solid #7f96a8;border-top:5px solid transparent;border-bottom:5px solid transparent}
+.camera-flow-arrow.uncertain .shaft{background:repeating-linear-gradient(90deg,#9a8247 0 4px,transparent 4px 8px)}
+.camera-flow-arrow.uncertain .shaft:after{border-left-color:#9a8247}
+.camera-flow-arrow small{font-size:8px;white-space:nowrap}
+.camera-flow-node .evidence-count{font-size:9px;color:var(--muted);margin-top:5px;line-height:1.35}
+.camera-flow-caption{font-size:11px;color:var(--muted);line-height:1.55;margin:12px 2px 0}
+.camera-flow-legend{display:flex;gap:16px;flex-wrap:wrap;margin:12px 2px 0;font-size:10px;color:var(--muted)}
+.camera-flow-legend span{display:flex;align-items:center;gap:6px}
+.camera-flow-legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+
+
+.system-info-panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin:0 0 18px}
+.system-info-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.system-info-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.system-info-card{background:#0b141d;border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
+.system-info-card .cmd{font:11px Consolas,monospace;color:var(--cyan);margin-bottom:8px}
+.system-info-card pre{font:11px/1.55 Consolas,monospace;color:#cbd8e3;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;max-height:125px;overflow:auto}
+.system-info-meta{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.system-info-meta .pill{font-size:9px}
+@media(max-width:700px){.system-info-grid{grid-template-columns:1fr}}
+
+</style>
+
+<style>
+:root{--bg:#f3f6fa;--panel:#ffffff;--panel2:#f8fafc;--line:#d9e2ec;--text:#172b45;--muted:#64748b;--cyan:#2563eb;--green:#15803d;--amber:#a16207;--red:#b91c1c;--blue:#1d4ed8}
+body{background:var(--bg);color:var(--text)}
+.topbar{background:#fff;border-bottom:1px solid var(--line);box-shadow:0 1px 3px #0f172a0a}
+.brand h1{color:#17365d;letter-spacing:2.4px}.brand p{color:#64748b}
+.connection{color:#475569}.dot.online{box-shadow:0 0 0 3px #16a34a1a}
+.domain-panel,.system-info-panel,.card,.panel{background:#fff;border-color:var(--line);box-shadow:0 2px 8px #1e293b08}
+.domain-option{background:#f8fafc;color:var(--text);border-color:var(--line)}
+.domain-option.active{background:#eff6ff;border-color:#60a5fa;box-shadow:inset 0 0 0 1px #bfdbfe}
+.domain-option.disabled{background:#f8fafc}
+.btn{background:#fff;color:#243b53;border-color:#cbd5e1;box-shadow:0 1px 2px #0f172a08}
+.btn:hover{border-color:#60a5fa;background:#f8fbff}.btn.primary{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.workflow a{background:#fff;color:#1e40af;border-color:#dbe3ed}.workflow a:hover{background:#eff6ff;border-color:#93c5fd}
+h2{color:#1e3a5f;letter-spacing:.8px}h3{color:#243b53}
+.cyan{color:#1d4ed8}.green{color:#15803d}.amber{color:#a16207}.red{color:#b91c1c}
+.pill.pass{color:#166534;border-color:#bbf7d0;background:#f0fdf4}.pill.warn{color:#92400e;border-color:#fde68a;background:#fffbeb}.pill.fail{color:#991b1b;border-color:#fecaca;background:#fef2f2}.pill.neutral{color:#475569;background:#f1f5f9;border-color:#e2e8f0}
+.stage{background:#f8fafc;color:#172b45;border-color:#dbe3ed}.stage:hover,.stage.selected{border-color:#60a5fa;box-shadow:0 0 0 2px #dbeafe}
+.stage.pass{border-left-color:#16a34a}.stage.warn{border-left-color:#d97706}.stage.fail{border-left-color:#dc2626}
+.detail-box,.evidence-item,.result-item{background:#f8fafc;border-color:#e2e8f0}.detail-box pre{color:#334155}
+.tab{color:#475569;border-color:#dbe3ed}.tab.active{background:#eff6ff;color:#1d4ed8;border-color:#93c5fd}
+.search{background:#fff;color:#172b45;border-color:#cbd5e1}.log-window{background:#f8fafc;color:#334155;border-color:#dbe3ed}
+.event{background:#f8fafc;border-left-color:#3b82f6}.event time{color:#1d4ed8}.event p{color:#475569}
+.conclusion{background:#fffbeb;border-color:#fcd34d}.conclusion strong{color:#92400e}
+.system-info-card{background:#f8fafc;border-color:#e2e8f0}.system-info-card .cmd{color:#1d4ed8}.system-info-card pre{color:#334155}
+.camera-flow-node,.diagram-node{background:#fff;border-color:#dbe3ed}.camera-flow-node.pass,.diagram-node.pass{background:#f0fdf4;border-color:#86efac}.camera-flow-node.fail,.diagram-node.fail{background:#fef2f2;border-color:#fca5a5}.camera-flow-node.warn,.diagram-node.warn{background:#fffbeb;border-color:#fcd34d}
+.camera-flow-node .flow-icon{background:#eff6ff}.camera-flow-node.pass .flow-status,.diagram-node.pass .node-status{color:#15803d}.camera-flow-node.fail .flow-status,.diagram-node.fail .node-status{color:#b91c1c}.camera-flow-node.warn .flow-status,.diagram-node.warn .node-status{color:#a16207}
+.architecture-meta{font-size:12px;color:#475569;margin:4px 0 12px}.architecture-components{display:flex;gap:8px;flex-wrap:wrap}.component-chip{display:inline-flex;align-items:center;border:1px solid #dbeafe;background:#eff6ff;color:#1e40af;padding:7px 10px;border-radius:6px;font-size:11px;font-weight:650}
+.dependency-list{display:flex;flex-direction:column;gap:8px}.dependency-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:13px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:8px}.dependency-main strong{display:block;font-size:12px;color:#1e293b}.dependency-id{font:10px Consolas,monospace;color:#64748b}.dependency-main p{margin:5px 0 0}.dependency-row small{font-size:10px;color:#64748b;white-space:nowrap}
+.footer{color:#64748b}
+@media(max-width:650px){.dependency-row{grid-template-columns:1fr;align-items:start}}
+</style>
+
+
+<style id="causaltrace-visual-refinement">
+/* CAUSALTRACE: balanced engineering workstation palette and readable typography */
+:root{
+  --bg:#e8edf3;
+  --panel:#f4f6f9;
+  --panel2:#e9eef4;
+  --line:#c6d1de;
+  --text:#1b2d43;
+  --muted:#526579;
+  --cyan:#245b9e;
+  --green:#197044;
+  --amber:#93600b;
+  --red:#a83232;
+  --blue:#245b9e;
+}
+body{background:var(--bg);color:var(--text);font-size:15px;line-height:1.55}
+.topbar{background:#17324f;color:#f4f7fb;border-bottom:1px solid #10263d;box-shadow:0 3px 12px #10263d20}
+.brand h1{color:#fff;font-size:30px;letter-spacing:2.5px}
+.brand p{color:#c4d2e0;font-size:14px}
+.connection{color:#d5e0eb;font-size:14px}
+main{max-width:1500px}
+.domain-panel,.system-info-panel,.panel,.card{background:var(--panel);border-color:var(--line);box-shadow:0 2px 7px #23384d0b}
+.domain-panel,.system-info-panel{background:#e2e9f1}
+.domain-option{background:#f2f5f8;color:var(--text);border-color:#c6d1de}
+.domain-option.active{background:#dce8f5;border-color:#6c91bb;box-shadow:inset 0 0 0 1px #b5c9df}
+.domain-option.disabled{background:#e9edf2}
+.domain-option strong{font-size:14px}
+.domain-option small{font-size:12px;color:#526579}
+.domain-option .availability{font-size:10px}
+.domain-note{font-size:12px;color:#526579}
+.btn{background:#e8edf3;color:#213951;border-color:#bdcbd9;font-size:14px;padding:11px 16px}
+.btn:hover{background:#dce6f0;border-color:#6e91b7}
+.btn.primary{background:#245b9e;border-color:#245b9e;color:white}
+.status-text{font-size:13px;color:#526579}
+.workflow a{background:#dce4ed;color:#234f7d;border-color:#bdcbd9;font-size:12px;padding:14px 10px}
+.workflow a:hover{background:#d1deeb;border-color:#7898bb}
+.card{padding:18px}
+.card .label{font-size:12px;color:#526579;letter-spacing:.8px}
+.card .value{font-size:27px}
+.card .sub{font-size:13px;color:#526579}
+h2{font-size:16px;color:#1e4269;letter-spacing:.7px}
+h3{font-size:15px;color:#243b53}
+.muted{font-size:13px;color:#526579;line-height:1.6}
+.pill{font-size:11px;padding:6px 10px}
+.pill.pass{color:#166534;border-color:#a8d2b7;background:#e4f2e8}
+.pill.warn{color:#85570b;border-color:#e3c98e;background:#f7efd9}
+.pill.fail{color:#9b2929;border-color:#e3b1b1;background:#f7e5e5}
+.pill.neutral{color:#46596d;background:#e1e7ed;border-color:#c8d2dc}
+.pipeline{gap:12px}
+.stage{background:#e4ebf2;color:#20364d;border-color:#c4d0dc;padding:16px;min-height:104px}
+.stage .num{font-size:11px}
+.stage .name{font-size:14px}
+.stage .count{font-size:12px;color:#526579}
+.stage:hover,.stage.selected{border-color:#5d83ad;box-shadow:0 0 0 2px #c6d8eb}
+.detail-box,.evidence-item,.result-item{background:#e6ecf2;border-color:#c7d2de}
+.detail-box pre{color:#263d54;font-size:12px}
+.tab{color:#42566b;border-color:#c4d0dc;background:#e8edf3;font-size:13px;padding:9px 14px}
+.tab.active{background:#d7e4f2;color:#204f80;border-color:#7899bc}
+.search{background:#f7f9fb;color:#1b2d43;border-color:#bdcbd9;font-size:14px;padding:11px 13px}
+.log-window{background:#172638;color:#e1e9f1;border-color:#263d55;font-size:12px;line-height:1.7}
+.evidence-item .meta{font-size:12px;color:#526579}
+.event{background:#e5ebf2;border-left-color:#527ca8;padding:13px}
+.event time{color:#245b9e;font-size:12px}
+.event p{color:#334a61;font-size:12px;line-height:1.65}
+.result-item p{font-size:13px;color:#526579}
+.conclusion{background:#f5edd9;border-color:#e1c98d}
+.conclusion strong{color:#85570b;font-size:13px}
+.empty{font-size:13px;color:#526579}
+input[type=file]{font-size:13px}
+.footer{color:#526579;font-size:12px}
+.block-diagram .diagram-node{background:#e5ebf2;border-color:#c4d0dc}
+.diagram-node .node-step{font-size:10px}
+.diagram-node .node-name{font-size:13px}
+.diagram-node .node-status{font-size:10px}
+.camera-flow-node{background:linear-gradient(180deg,#e7edf4,#dce5ee);border-color:#bdcbd9}
+.camera-flow-node .flow-icon{background:#d3e0ed}
+.camera-flow-node .flow-title{font-size:13px}
+.camera-flow-node .flow-subtitle{font-size:11px;color:#526579}
+.camera-flow-node .flow-status{font-size:10px}
+.camera-flow-node.pass{background:linear-gradient(180deg,#e2f0e7,#d6e8dc);border-color:#9bc8aa}
+.camera-flow-node.fail{background:linear-gradient(180deg,#f5e4e4,#edd6d6);border-color:#dba6a6}
+.camera-flow-node.warn{background:linear-gradient(180deg,#f4ecd9,#eee2c5);border-color:#d8c18a}
+.camera-flow-node .evidence-count{font-size:10px;color:#526579}
+.camera-flow-caption{font-size:12px;color:#526579}
+.camera-flow-legend,.diagram-legend{font-size:11px;color:#526579}
+.system-info-card{background:#e7edf3;border-color:#c6d1de}
+.system-info-card .cmd{font-size:12px;color:#245b9e}
+.system-info-card pre{font-size:12px;line-height:1.65;color:#263d54}
+.system-info-meta .pill{font-size:10px}
+.architecture-meta{font-size:13px;color:#526579}
+.component-chip{background:#dce8f5;border-color:#bdcfe2;color:#214f7e;font-size:12px}
+.dependency-row{background:#e7edf3;border-color:#c6d1de}
+.dependency-main strong{font-size:13px;color:#20364d}
+.dependency-id,.dependency-row small{font-size:11px;color:#526579}
+@media(max-width:560px){
+ body{font-size:14px}
+ .brand h1{font-size:25px}
+ .card .value{font-size:22px}
+ .workflow a{font-size:11px}
+}
+</style>
+
+
+<style id="causaltrace-premium-color-theme">
+/* Premium color-only theme; existing layout, content and JavaScript remain unchanged */
+:root{--bg:#eef2f8;--panel:#fff;--panel2:#f3f6fc;--line:#cbd5e5;--text:#172b4d;--muted:#526783;--cyan:#087eae;--green:#16865b;--amber:#a96a08;--red:#c23b4a;--blue:#3157c8}
+body{background:radial-gradient(ellipse at 8% 0%,#dce8ff 0%,transparent 34%),radial-gradient(ellipse at 96% 12%,#d8f3f0 0%,transparent 28%),#eef2f8;color:var(--text)}
+.topbar{background:linear-gradient(112deg,#101d3b 0%,#173b69 52%,#075b70 100%);border-bottom:1px solid #294d78;box-shadow:0 8px 26px #10264b24}
+.brand h1{color:#fff;text-shadow:0 2px 14px #6bd8f455}.brand p{color:#d2e2f6}.connection{color:#e0ebf8}
+.dot{box-shadow:0 0 0 4px #f6c76a22}.dot.online{background:#55e0a5;box-shadow:0 0 0 4px #55e0a522,0 0 15px #55e0a577}.dot.offline{background:#ff727d;box-shadow:0 0 0 4px #ff727d22}
+.domain-panel,.system-info-panel{background:linear-gradient(135deg,#fff 0%,#f1f6ff 100%);border-color:#c6d5eb;box-shadow:0 7px 22px #193b6810}
+.domain-option{background:linear-gradient(145deg,#f9fbff,#edf3fb);border-color:#cbd8e9}
+.domain-option.active{background:linear-gradient(135deg,#e4f2ff,#e0f7f4);border-color:#2995bd;box-shadow:inset 0 0 0 1px #78c5d8,0 4px 14px #167c9d17}
+.domain-option .availability{color:#087e67}
+.btn{background:linear-gradient(180deg,#fff,#edf3fb);color:#203b62;border-color:#bdcce0;box-shadow:0 2px 5px #193b6810}
+.btn:hover{background:linear-gradient(180deg,#f0f8ff,#e1efff);border-color:#4b91c8;box-shadow:0 5px 14px #1d5d9420}
+.btn.primary{background:linear-gradient(110deg,#2455c7,#087fa9 72%,#087f82);border-color:#176b9e;color:#fff;box-shadow:0 4px 12px #145b9c35}
+.btn.primary:hover{background:linear-gradient(110deg,#1d49b3,#08739e 72%,#06716f)}
+.workflow a{background:linear-gradient(145deg,#fff,#eaf1fb);color:#214d88;border-color:#c7d5e8;box-shadow:0 2px 7px #193b680d}
+.workflow a:hover{background:linear-gradient(145deg,#eaf5ff,#dff5f2);border-color:#62a8c4}
+.card,.panel{background:linear-gradient(145deg,#fff 0%,#f7f9fd 100%);border-color:#cbd7e6;box-shadow:0 5px 18px #193b6810}
+.card{border-top:3px solid #4c82c7}.card:nth-child(2){border-top-color:#13a0a5}.card:nth-child(3){border-top-color:#28a477}.card:nth-child(4){border-top-color:#d59a35}
+.card .label{color:#536b8a}h2{color:#1d477a}h3{color:#203e68}
+.cyan{color:#087eae}.green{color:#16865b}.amber{color:#a96a08}.red{color:#c23b4a}
+.pill.pass{color:#116b49;border-color:#9bd8bb;background:#e5f7ed}.pill.warn{color:#87530a;border-color:#edcf8a;background:#fff5dc}.pill.fail{color:#a62c3d;border-color:#edb1ba;background:#fff0f2}.pill.neutral{color:#4c607c;background:#eaf0f8;border-color:#cbd7e6}
+.stage{background:linear-gradient(145deg,#f8fbff,#eaf1fa);border-color:#c7d5e7}
+.stage:hover,.stage.selected{border-color:#438fc2;box-shadow:0 0 0 2px #c7e3f5,0 5px 14px #225b8b14}
+.stage.pass{border-left-color:#1b9b69}.stage.warn{border-left-color:#d49a32}.stage.fail{border-left-color:#c94c5b}
+.detail-box,.evidence-item,.result-item{background:linear-gradient(145deg,#f8faff,#edf3fa);border-color:#cbd7e6}
+.tab{color:#4a6281;background:#f4f7fc;border-color:#cbd7e6}.tab.active{background:linear-gradient(110deg,#e2edff,#dff5f2);color:#174f91;border-color:#77a9ce}
+.search{background:#fff;color:#172b4d;border-color:#c4d2e3}.search:focus{border-color:#268cb5;box-shadow:0 0 0 3px #49a9c51c}
+.log-window{background:linear-gradient(145deg,#101d31,#172d45);color:#dcecff;border-color:#294767;box-shadow:inset 0 1px 5px #07132655}
+.event{background:linear-gradient(100deg,#edf4fc,#f8faff);border-left-color:#3289b8}.event time{color:#087eae}.event p{color:#334d6d}
+.conclusion{background:linear-gradient(110deg,#fff5dc,#fffaf0);border-color:#e8c77b}.conclusion strong{color:#87530a}
+.system-info-card{background:linear-gradient(145deg,#f8fbff,#eaf1fa);border-color:#cbd7e6}.system-info-card .cmd{color:#087eae}.system-info-card pre{color:#2d4565}
+.camera-flow-node,.diagram-node{background:linear-gradient(160deg,#fff,#eaf1fa);border-color:#c5d4e7;box-shadow:0 3px 10px #1c426b0b}
+.camera-flow-node .flow-icon{background:linear-gradient(145deg,#dceaff,#d9f3f0)}
+.camera-flow-node.pass,.diagram-node.pass{background:linear-gradient(160deg,#effbf4,#dff3e7);border-color:#8fcbaa}
+.camera-flow-node.fail,.diagram-node.fail{background:linear-gradient(160deg,#fff4f4,#f8e2e5);border-color:#e3a2aa}
+.camera-flow-node.warn,.diagram-node.warn{background:linear-gradient(160deg,#fff9e9,#f5ebd0);border-color:#dfc27c}
+.camera-flow-node.pass .flow-status,.diagram-node.pass .node-status{color:#14784e}.camera-flow-node.fail .flow-status,.diagram-node.fail .node-status{color:#b52f42}.camera-flow-node.warn .flow-status,.diagram-node.warn .node-status{color:#95600b}
+.component-chip{background:linear-gradient(120deg,#e7f0ff,#e0f5f3);border-color:#b8d2e8;color:#214f82}
+.dependency-row{background:linear-gradient(110deg,#f8fbff,#edf3fa);border-color:#cbd7e6}.dependency-main strong{color:#203e68}
+.footer{color:#617590}
+</style>
+
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <h1>CAUSALTRACE</h1>
+    <p>Evidence-Based Failure Analysis for Automotive Embedded Systems</p>
+  </div>
+  <div class="connection"><span id="connectionDot" class="dot"></span><span id="connectionText">Checking QNX connection…</span></div>
+</header>
+
+<main>
+
+  <section class="domain-panel" aria-labelledby="domainTitle">
+    <div class="domain-head">
+      <div>
+        <h2 id="domainTitle">SELECT INVESTIGATION DOMAIN</h2>
+        <p class="muted" style="margin:6px 0 0">Choose the automotive system you want to investigate.</p>
+      </div>
+      <span class="pill pass">1 DOMAIN AVAILABLE</span>
+    </div>
+    <div class="domain-options" role="group" aria-label="Investigation domain">
+      <label class="domain-option active">
+        <input type="radio" name="investigationDomain" value="camera" checked>
+        <span>
+          <strong>Camera System</strong>
+          <small>QNX sensor_service · USB camera · preview pipeline</small>
+          <span class="availability">AVAILABLE NOW</span>
+        </span>
+      </label>
+      <label class="domain-option disabled" aria-disabled="true">
+        <input type="radio" name="investigationDomain" value="display" disabled>
+        <span>
+          <strong>Display System</strong>
+          <small>Black screen · display freeze · rendering path</small>
+          <span class="availability">COMING LATER</span>
+        </span>
+      </label>
+      <label class="domain-option disabled" aria-disabled="true">
+        <input type="radio" name="investigationDomain" value="audio" disabled>
+        <span>
+          <strong>Audio System</strong>
+          <small>No sound · audio interruption · codec path</small>
+          <span class="availability">COMING LATER</span>
+        </span>
+      </label>
+      <label class="domain-option disabled" aria-disabled="true">
+        <input type="radio" name="investigationDomain" value="vehicle_network" disabled>
+        <span>
+          <strong>Vehicle Network</strong>
+          <small>CAN / Ethernet communication · ECU connectivity</small>
+          <span class="availability">COMING LATER</span>
+        </span>
+      </label>
+    </div>
+    <p class="domain-note">The current analysis engine supports the Camera System only. Other domains are shown as planned extensions and cannot be selected or analysed yet.</p>
+  </section>
+  <div class="toolbar">
+    <button class="btn" id="checkConnectionBtn">↻ Check QNX connection</button>
+    <button class="btn primary" id="retrieveBtn">↓ Retrieve QNX logs</button>
+    <label class="btn" for="logFile">↑ Upload .log / .txt</label>
+    <input id="logFile" type="file" accept=".log,.txt" hidden>
+    <span class="status-text" id="actionStatus">Ready — choose a diagnostic data source.</span>
+  </div>
+
+
+  <section class="system-info-panel" id="systemInfo">
+    <div class="system-info-head">
+      <div>
+        <h2>QNX SYSTEM INFORMATION</h2>
+        <p class="muted" style="margin:6px 0 0">Target OS and runtime details collected directly from the Raspberry Pi.</p>
+      </div>
+      <button class="btn" id="refreshSystemInfoBtn" type="button">↻ Refresh system information</button>
+    </div>
+    <div class="system-info-meta">
+      <span class="pill neutral" id="systemInfoStatus">WAITING FOR QNX</span>
+      <span class="pill neutral" id="systemInfoHost">HOST: —</span>
+      <span class="pill neutral" id="systemInfoTime">LAST CHECK: —</span>
+    </div>
+    <div class="system-info-grid">
+      <div class="system-info-card">
+        <div class="cmd">$ uname -a</div>
+        <pre id="unameOutput">Not collected yet.</pre>
+      </div>
+      <div class="system-info-card">
+        <div class="cmd">$ pidin info</div>
+        <pre id="pidinOutput">Not collected yet.</pre>
+      </div>
+    </div>
+    <p class="domain-note">Commands are executed on the QNX target over SSH. <code>uname -a</code> reports system identity and release information; <code>pidin info</code> reports QNX Neutrino system/build information. Exact fields depend on the target image and QNX build.</p>
+  </section>
+
+  <nav class="workflow">
+    <a href="#overview">01 · OBSERVE</a><a href="#source">02 · COLLECT</a>
+    <a href="#pipeline">03 · LOCATE</a><a href="#evidence">04 · CORRELATE</a>
+    <a href="#assessment">05 · ASSESS</a><a href="#recommendations">06 · RECOMMEND</a>
+  </nav>
+
+  <section id="overview">
+    <div class="panel-head"><h2>INVESTIGATION OVERVIEW</h2><span class="pill neutral" id="sourceBadge">NO DATA LOADED</span></div>
+    <div class="grid">
+      <div class="card"><div class="label">TARGET PLATFORM</div><div class="value">QNX 8.0</div><div class="sub">Raspberry Pi 4B</div></div>
+      <div class="card"><div class="label">LOG CHARACTERS</div><div class="value" id="charCount">—</div><div class="sub">Retrieved / uploaded text</div></div>
+      <div class="card"><div class="label">MATCHED EVENTS</div><div class="value cyan" id="eventCount">—</div><div class="sub">Parser pattern matches</div></div>
+      <div class="card"><div class="label">ROOT CAUSE STATUS</div><div class="value amber" id="rootStatus">NOT CONFIRMED</div><div class="sub">Evidence-based assessment</div></div>
+    </div>
+    <p class="muted" id="metadata" style="margin-top:12px">No log analysed yet.</p>
+  </section>
+
+  <section class="panel" id="source">
+    <div class="panel-head"><h2>DIAGNOSTIC DATA SOURCE</h2><span class="muted" id="sourceStatus">Waiting for input</span></div>
+    <p class="muted">Camera investigation is selected. Retrieve a snapshot from the QNX <b>sensor_service</b> slog2 buffer, or upload a saved camera diagnostic log. Both sources use the same Python analysis engine.</p>
+    <div class="log-tools">
+      <input id="complaintInput" class="search" type="text" placeholder="Customer symptom (e.g. rear camera black screen)" aria-label="Customer-reported symptom">
+      <button class="btn primary" id="analyseComplaintBtn" type="button">Analyse Complaint</button>
+      <button class="btn" id="clearBtn">Clear results</button>
+    </div>
+    <p class="muted">Enter the customer-reported symptom. CAUSALTRACE will compare it with the camera system architecture and the available QNX log evidence.</p>
+    <div id="qnxCollectionDetails" class="result-item" hidden style="margin-top:12px"></div>
+  </section>
+
+  <section class="panel" id="cameraBackendPanel">
+    <div class="panel-head"><h2>CAMERA BACKEND IDENTIFICATION</h2><span class="pill neutral" id="cameraBackendBadge">NOT ASSESSED</span></div>
+    <p class="muted" id="cameraBackendSummary">Backend classification will appear after log analysis.</p>
+  </section>
+
+  <section class="panel" id="complaintFindings">
+    <div class="panel-head"><h2>COMPLAINT-FOCUSED FINDINGS</h2><span class="pill neutral" id="complaintResultBadge">AWAITING ANALYSIS</span></div>
+    <p class="muted" id="complaintResultSummary">Enter the customer symptom, retrieve or upload logs, then select Analyse Complaint.</p>
+    <div id="complaintFindingList"><div class="empty">No complaint-related evidence assessed yet.</div></div>
+    <div id="complaintNextAction" class="result-item" hidden></div>
+    <details id="otherEventsDetails" style="margin-top:12px" hidden>
+      <summary>Other detected events (not selected as primary complaint evidence)</summary>
+      <div id="otherEventsList" class="muted" style="margin-top:10px"></div>
+    </details>
+  </section>
+
+  <section class="panel architecture-panel" id="architecturePanel">
+    <div class="panel-head">
+      <div><h2>DEVELOPER-DEFINED SYSTEM ARCHITECTURE</h2><p class="muted" style="margin:6px 0 0">Loaded from the INI configuration. The same diagnostic engine reads this model at runtime.</p></div>
+      <span class="pill neutral" id="architectureStatus">LOADING CONFIGURATION</span>
+    </div>
+    <div class="architecture-meta" id="architectureMeta">Reading architecture definition…</div>
+    <div class="architecture-components" id="architectureComponents"></div>
+    <p class="domain-note">Developer configuration controls component names, dependencies, event patterns and expected investigation stages. Runtime log evidence determines which events were actually observed.</p>
+  </section>
+
+  <details class="panel" id="technicalDetails" style="margin-top:18px">
+    <summary style="cursor:pointer;font-weight:700;padding:8px 0">DETAILED DIAGNOSTIC VIEW · Pipeline, event list, timeline, raw logs and assessment</summary>
+    <div style="margin-top:14px">
+  <section class="panel" id="pipeline">
+    <div class="panel-head"><h2>CONFIGURED SYSTEM INVESTIGATION FLOW</h2><span class="muted">Select a stage to inspect its evidence</span></div>
+    <div id="pipelineStages" class="pipeline"><div class="empty">Retrieve or upload a log to build the diagnostic sequence.</div></div>
+    <div id="stageDetail" class="detail-box"><span class="muted">Select a pipeline stage to see matching log messages.</span></div>
+  </section>
+
+  <section class="panel" id="evidence">
+    <div class="panel-head"><h2>OBSERVED EVIDENCE</h2><span class="muted">Counts indicate matching log lines, not physical units or frame totals</span></div>
+    <div id="evidenceList" class="evidence-list"><div class="empty">No evidence available yet.</div></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>LOG INSPECTOR</h2><span class="muted" id="logSummary">Raw log messages appear here</span></div>
+    <div class="tabs">
+      <button class="tab active" data-tab="rawTab">Raw QNX log</button>
+      <button class="tab" data-tab="timelineTab">Event timeline</button>
+      <button class="tab" data-tab="failureTab">Failure sequence</button>
+      <button class="tab" data-tab="diagramTab">Block diagram</button>
+    </div>
+    <div class="tab-content active" id="rawTab">
+      <div class="log-tools">
+        <input id="logSearch" class="search" type="search" placeholder="Filter raw log messages…">
+        <button class="btn" id="clearSearchBtn">Clear filter</button>
+      </div>
+      <pre id="rawLogs" class="log-window">No log loaded.</pre>
+    </div>
+    <div class="tab-content" id="timelineTab">
+      <div class="log-tools"><input id="timelineSearch" class="search" type="search" placeholder="Filter event name or message…"></div>
+      <div id="timeline" class="timeline"><div class="empty">No event timeline available.</div></div>
+    </div>
+    <div class="tab-content" id="failureTab">
+      <div id="failureSequence"><div class="empty">No failure sequence available.</div></div>
+    </div>
+    <div class="tab-content" id="diagramTab">
+      <div class="panel-head" style="margin:0 0 8px"><h2>CONFIGURED COMPONENT DEPENDENCIES</h2><span class="muted">Architecture from developer INI · status from observed logs</span></div>
+      <div id="cameraBlockDiagram"><div class="empty">Retrieve or upload a log to generate the camera block diagram.</div></div>
+    </div>
+  </section>
+
+  <section class="panel" id="assessment">
+    <div class="panel-head"><h2>INVESTIGATION ASSESSMENT</h2><span class="pill warn">ROOT CAUSE NOT CONFIRMED</span></div>
+    <p class="muted" id="investigationStatus">Assessment will appear after log analysis.</p>
+    <div class="conclusion" id="conclusion"><strong>NOT CONFIRMED</strong><p class="muted">No diagnostic assessment available.</p></div>
+    <div class="two-col" style="margin-top:14px">
+      <div><h2>INVESTIGATION HYPOTHESES</h2><div id="hypotheses"><div class="empty">No hypotheses available.</div></div></div>
+      <div id="recommendations"><h2>RECOMMENDED NEXT ACTIONS</h2><div id="recommendationList"><div class="empty">No recommendations available.</div></div></div>
+    </div>
+  </section>
+    </div>
+  </details>
+  <div class="footer">CAUSALTRACE · Evidence first. Correlation before conclusion. Root cause requires verification.</div>
+</main>
+
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+let currentResult = null;
+let rawLogText = "";
+let currentSource = "";
+
+let architectureInfo = null;
+let eventLabels = {};
+
+function setAction(message, kind="normal") {
+  $("actionStatus").textContent = message;
+  $("actionStatus").className = "status-text " + (kind==="error" ? "red" : kind==="success" ? "green" : "");
+}
+function setBusy(button, busy, label) {
+  button.disabled = busy;
+  if (busy) { button.dataset.oldText = button.textContent; button.textContent = label; }
+  else if (button.dataset.oldText) { button.textContent = button.dataset.oldText; }
+}
+function setConnection(connected, detail="") {
+  $("connectionDot").className = "dot " + (connected ? "online" : "offline");
+  $("connectionText").textContent = connected ? "QNX device connected" : "QNX device disconnected" + (detail ? " · " + detail : "");
+}
+
+async function loadQnxSystemInfo() {
+  const status = $("systemInfoStatus");
+  status.textContent = "QUERYING QNX";
+  status.className = "pill warn";
+  try {
+    const response = await fetch("/api/qnx/system-info", {cache:"no-store"});
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "System information unavailable");
+    $("unameOutput").textContent = data.commands?.uname?.output || "No output returned.";
+    $("pidinOutput").textContent = data.commands?.pidin_info?.output || "No output returned.";
+    $("systemInfoHost").textContent = "HOST: " + (data.hostname || "QNX TARGET");
+    $("systemInfoTime").textContent = "LAST CHECK: " + (data.retrieved_at || "—");
+    status.textContent = data.status === "Retrieved" ? "SYSTEM INFO RETRIEVED" : "PARTIAL RESULTS";
+    status.className = "pill " + (data.status === "Retrieved" ? "pass" : "warn");
+  } catch (error) {
+    $("unameOutput").textContent = "Unable to retrieve: " + error.message;
+    $("pidinOutput").textContent = "Unable to retrieve: " + error.message;
+    $("systemInfoHost").textContent = "HOST: —";
+    $("systemInfoTime").textContent = "LAST CHECK: —";
+    status.textContent = "NOT AVAILABLE";
+    status.className = "pill fail";
+  }
+}
+
+async function checkQnx() {
+  try {
+    const response = await fetch("/api/qnx/status", {cache:"no-store"});
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "QNX unavailable");
+    setConnection(true, data.hostname || "");
+    return true;
+  } catch (error) {
+    setConnection(false, error.message);
+    return false;
+  }
+}
+function renderQnxCollection(data) {
+  const box = $("qnxCollectionDetails");
+  box.replaceChildren();
+  if (!data || !data.commands) { box.hidden = true; return; }
+  box.hidden = false;
+  const heading = document.createElement("strong");
+  heading.textContent = "QNX DATA COLLECTION · " + (data.status || "UNKNOWN").toUpperCase();
+  const summary = document.createElement("p");
+  summary.className = "muted";
+  summary.textContent = data.collection_summary || "Results below show whether each information source could be read from the QNX target.";
+  box.append(heading, summary);
+  const labels = {
+    camera_viewfinder_status: "Camera status information",
+    process_inventory: "Running process information",
+    sensor_service_logs: "Camera service logs",
+    usb_descriptors: "USB device information",
+    usb_utility: "USB utility information"
+  };
+  Object.entries(data.commands).forEach(([key, item]) => {
+    const row = document.createElement("p");
+    row.className = "muted";
+    const commandStatus = (item.status || "UNKNOWN").toUpperCase();
+    const readableStatus = commandStatus === "OK" || commandStatus === "SUCCESS" || commandStatus === "COMPLETE"
+      ? "Retrieved"
+      : commandStatus === "TIMEOUT" ? "Timed out" : "Not retrieved";
+    row.textContent = `${labels[key] || key.replaceAll("_", " ")} · ${readableStatus}` + (item.error ? ` — ${item.error}` : "");
+    box.appendChild(row);
+  });
+  const note = document.createElement("p");
+  note.className = "muted";
+  note.textContent = "A successful retrieval means the information was collected. It does not confirm that the camera, USB connection or display is operating correctly.";
+  box.appendChild(note);
+}
+
+function renderCameraBackend(backend) {
+  const badge = $("cameraBackendBadge");
+  const summary = $("cameraBackendSummary");
+  if (!backend) {
+    badge.textContent = "NOT ASSESSED";
+    badge.className = "pill neutral";
+    summary.textContent = "Backend classification will appear after log analysis.";
+    return;
+  }
+  const classification = backend.classification || "UNKNOWN";
+  badge.textContent = classification;
+  badge.className = "pill " + (classification === "SIMULATOR" ? "warn" : classification === "USB UVC PATH OBSERVED" ? "pass" : classification === "CONFLICTING EVIDENCE" ? "warn" : "neutral");
+  summary.textContent = (backend.confidence ? backend.confidence + " · " : "") + (backend.summary || "No backend interpretation returned.");
+}
+
+async function retrieveQnxLogs() {
+  const button = $("retrieveBtn");
+  setBusy(button,true,"Retrieving from QNX…");
+  setAction("Connecting to QNX and retrieving sensor_service snapshot…");
+  try {
+    const complaint = encodeURIComponent($("complaintInput").value.trim());
+    const response = await fetch("/api/qnx/evidence?complaint=" + complaint, {cache:"no-store"});
+    const data = await response.json();
+    renderQnxCollection(data);
+    if (!response.ok || data.analysis_status !== "Analysed") {
+      throw new Error(data.error || "QNX sensor_service log snapshot is unavailable");
+    }
+    currentSource = "QNX evidence snapshot";
+    renderAnalysis(data, data.logs || "");
+    const partial = data.status !== "Complete";
+    setAction(partial ? "Analysis completed with partial QNX evidence collection." : "QNX evidence collected and analysed successfully.", partial ? "normal" : "success");
+    setConnection(true, data.device || "");
+  } catch(error) {
+    setAction("QNX retrieval failed: " + error.message, "error");
+    await checkQnx();
+  } finally {
+    setBusy(button,false);
+  }
+}
+async function analyseComplaint() {
+  const button = $("analyseComplaintBtn");
+  const complaint = $("complaintInput").value.trim();
+
+  if (!complaint) {
+    setAction("Enter the customer-reported symptom before analysing the complaint.", "error");
+    $("complaintInput").focus();
+    return;
+  }
+  if (!rawLogText.trim()) {
+    setAction("Retrieve QNX logs or upload a log before analysing the complaint.", "error");
+    return;
+  }
+
+  setBusy(button, true, "Analysing complaint…");
+  setAction("Correlating the customer complaint against the currently loaded log…");
+  try {
+    const response = await fetch("/api/analyse-complaint", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({complaint, log_text: rawLogText})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Complaint analysis failed");
+    const retainedLog = rawLogText;
+    renderAnalysis(data, retainedLog);
+    setAction("Complaint analysed against the currently loaded log.", "success");
+  } catch (error) {
+    setAction("Complaint analysis failed: " + error.message, "error");
+  } finally {
+    setBusy(button, false);
+  }
+}
+
+async function uploadLog(file) {
+  if (!file) return;
+  if (!/\.(log|txt)$/i.test(file.name)) {
+    setAction("Please select a .log or .txt file.", "error"); return;
+  }
+  if (file.size > 5*1024*1024) {
+    setAction("File exceeds the 5 MB backend limit.", "error"); return;
+  }
+  setAction("Uploading " + file.name + " for analysis…");
+  try {
+    const form = new FormData();
+    form.append("logFile",file);
+    form.append("complaint", $("complaintInput").value.trim());
+    const response = await fetch("/api/upload-log",{method:"POST",body:form});
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Upload failed");
+    // Upload endpoint returns analysis but not raw logs.
+    const text = await file.text();
+    currentSource = "Uploaded file";
+    renderAnalysis(data,text);
+    setAction("File uploaded and analysed successfully.", "success");
+  } catch(error) {
+    setAction("Upload failed: " + error.message, "error");
+  }
+}
+
+function renderComplaintFindings(result) {
+  const badge = $("complaintResultBadge");
+  const summary = $("complaintResultSummary");
+  const list = $("complaintFindingList");
+  const action = $("complaintNextAction");
+  const otherDetails = $("otherEventsDetails");
+  const otherList = $("otherEventsList");
+  list.innerHTML = "";
+  otherList.innerHTML = "";
+  action.replaceChildren();
+  action.hidden = true;
+  otherDetails.hidden = true;
+
+  if (!result) {
+    badge.textContent = "AWAITING ANALYSIS";
+    badge.className = "pill neutral";
+    summary.textContent = "Enter the customer symptom, retrieve or upload logs, then select Analyse Complaint.";
+    list.innerHTML = '<div class="empty">No complaint-related evidence assessed yet.</div>';
+    return;
+  }
+
+  const status = result.status || "INSUFFICIENT EVIDENCE";
+  badge.textContent = status;
+  badge.className = "pill " + (status === "RELATED" ? "fail" : status === "POTENTIALLY RELATED" ? "warn" : "neutral");
+  summary.textContent = (result.complaint ? "Complaint: " + result.complaint + ". " : "") + (result.summary || "No assessment summary returned.");
+
+  const findings = result.findings || [];
+  if (!findings.length) {
+    list.innerHTML = '<div class="empty">No configured evidence was matched to this complaint. Check the captured log scope and complaint mapping.</div>';
+  } else {
+    const sequence = document.createElement("div");
+    sequence.className = "result-item";
+    const sequenceTitle = document.createElement("strong");
+    sequenceTitle.textContent = "CAMERA VIDEO DELIVERY FAILURE SEQUENCE";
+    const sequenceNote = document.createElement("p");
+    sequenceNote.className = "muted";
+    sequenceNote.textContent = "Related observations are grouped below. Repeated log lines are summarized by event type.";
+    sequence.append(sequenceTitle, sequenceNote);
+
+    findings.forEach(item => {
+      const card = document.createElement("div");
+      card.style.borderTop = "1px solid var(--line, #344456)";
+      card.style.paddingTop = "10px";
+      card.style.marginTop = "10px";
+      const head = document.createElement("div");
+      head.style.display = "flex";
+      head.style.justifyContent = "space-between";
+      head.style.gap = "10px";
+      const title = document.createElement("strong");
+      title.textContent = item.title + " · " + item.component;
+      const relation = document.createElement("span");
+      relation.className = "pill " + (item.relationship === "RELATED" ? "fail" : "warn");
+      relation.textContent = item.relationship;
+      head.append(title, relation);
+      const why = document.createElement("p");
+      why.textContent = "Why it matters: " + (item.why_relevant || "Configured event observed in a complaint-associated component.");
+      const count = document.createElement("p");
+      count.className = "muted";
+      count.textContent = `${item.count || 0} matching log line(s)` + (item.first_timestamp ? ` · First: ${item.first_timestamp}` : "") + (item.last_timestamp && item.last_timestamp !== item.first_timestamp ? ` · Last: ${item.last_timestamp}` : "");
+      card.append(head, why, count);
+      (item.examples || []).forEach(example => {
+        const pre = document.createElement("pre");
+        pre.className = "log-window";
+        pre.style.maxHeight = "90px";
+        pre.textContent = (example.timestamp ? example.timestamp + " · " : "") + example.message;
+        card.appendChild(pre);
+      });
+      sequence.appendChild(card);
+    });
+    list.appendChild(sequence);
+  }
+
+  if (result.next_action) {
+    action.hidden = false;
+    const heading = document.createElement("strong");
+    heading.textContent = "NEXT INVESTIGATION STEP";
+    const text = document.createElement("p");
+    text.textContent = result.next_action;
+    action.append(heading, text);
+  }
+
+  const others = result.context_events || [];
+  if (others.length) {
+    otherDetails.hidden = false;
+    others.forEach(item => {
+      const row = document.createElement("p");
+      row.textContent = `${item.title} · ${item.component} · ${item.count} line(s) · ${item.severity} — ${item.interpretation || "not selected as primary complaint evidence"}`;
+      otherList.appendChild(row);
+    });
+  }
+}
+
+function renderAnalysis(data, logText) {
+  currentResult = data;
+  rawLogText = logText || "";
+  const evidence = data.evidence || {};
+  const totalMatches = Object.values(evidence).reduce((sum,item)=>sum+(Number(item.count)||0),0);
+  eventLabels = Object.fromEntries(Object.entries(evidence).map(([key,item])=>[key,item.label || key.replaceAll("_"," ")]));
+  $("sourceBadge").textContent = currentSource.toUpperCase();
+  $("sourceBadge").className = "pill pass";
+  $("sourceStatus").textContent = data.buffer ? "QNX buffer: " + data.buffer : (data.filename || currentSource);
+  $("charCount").textContent = Number(data.characters_received || rawLogText.length).toLocaleString();
+  $("eventCount").textContent = totalMatches.toLocaleString();
+  $("rootStatus").textContent = data.assessment?.conclusion?.root_cause_status || "NOT CONFIRMED";
+  $("metadata").textContent = [currentSource, data.device || data.filename || "", data.retrieved_at || data.analysis_timestamp || "", "Characters: " + Number(data.characters_received || rawLogText.length).toLocaleString()].filter(Boolean).join("  ·  ");
+  $("logSummary").textContent = rawLogText ? rawLogText.split(/\r?\n/).length + " raw log lines" : "Raw log not returned by backend";
+  $("rawLogs").textContent = rawLogText || "No raw log text was returned.";
+  $("logSearch").value = "";
+  $("timelineSearch").value = "";
+  if (data.architecture) renderArchitecture(data.architecture);
+  renderCameraBackend(data.camera_backend || null);
+  renderPipeline(data.failure_sequence || [], evidence);
+  renderEvidence(evidence);
+  renderTimeline(data.event_timeline || []);
+  renderFailureSequence(data.failure_sequence || []);
+  renderArchitectureDiagram(data.architecture || architectureInfo, evidence);
+  renderAssessment(data.assessment || {});
+  renderComplaintFindings(data.complaint_analysis || null);
+}
+
+function renderArchitecture(info) {
+  if (!info) return;
+  architectureInfo = info;
+  const status = $("architectureStatus");
+  status.textContent = "CONFIGURATION LOADED";
+  status.className = "pill pass";
+  $("architectureMeta").textContent = `${info.name || "Unnamed system"} · ${String(info.domain || "unspecified").toUpperCase()} · Version ${info.version || "1.0"} · ${info.component_count ?? Object.keys(info.components || {}).length} components · ${info.event_count ?? "—"} event definitions · ${info.stage_count ?? (info.stages || []).length} investigation stages`;
+  const container = $("architectureComponents");
+  container.innerHTML = "";
+  Object.entries(info.components || {}).forEach(([id,label])=>{
+    const chip = document.createElement("span");
+    chip.className = "component-chip";
+    chip.textContent = label;
+    chip.title = `Component ID: ${id}`;
+    container.appendChild(chip);
+  });
+}
+
+async function loadArchitecture() {
+  try {
+    const response = await fetch("/api/architecture", {cache:"no-store"});
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Architecture unavailable");
+    renderArchitecture(data);
+  } catch (error) {
+    $("architectureStatus").textContent = "CONFIGURATION ERROR";
+    $("architectureStatus").className = "pill fail";
+    $("architectureMeta").textContent = error.message;
+  }
+}
+
+function renderPipeline(sequence,evidence) {
+  const container = $("pipelineStages");
+  container.innerHTML = "";
+  if (!sequence.length) {
+    container.innerHTML = '<div class="empty">No investigation stages were returned by the architecture configuration.</div>';
+    return;
+  }
+  sequence.forEach((stage,index)=>{
+    const stageEvents = (stage.event_ids || []).map(id=>({id, ...(evidence[id] || {})}));
+    const count = stage.count || 0;
+    const status = stage.status || "NOT VERIFIED";
+    const cls = status === "FAIL" ? "fail" : status === "OBSERVED" ? "pass" : "warn";
+    const button = document.createElement("button");
+    button.className = "stage " + cls;
+    button.type = "button";
+    const num = document.createElement("div"); num.className = "num"; num.textContent = `STAGE ${String(index+1).padStart(2,"0")}`;
+    const name = document.createElement("div"); name.className = "name"; name.textContent = stage.stage;
+    const meta = document.createElement("div"); meta.className = "count"; meta.textContent = `${count} matching log line(s) · ${status}`;
+    button.append(num,name,meta);
+    button.addEventListener("click",()=>{
+      document.querySelectorAll(".stage").forEach(el=>el.classList.remove("selected"));
+      button.classList.add("selected");
+      const messages = stageEvents.flatMap(item=>item.messages || []);
+      showStageDetail(stage.stage_id || stage.stage,stage.stage,{count,messages,description:stage.description,event_ids:stage.event_ids},status);
+    });
+    container.appendChild(button);
+  });
+}
+
+function showStageDetail(key,name,item,status) {
+  const box=$("stageDetail");
+  box.innerHTML="";
+  const title=document.createElement("h3"); title.textContent=name;
+  const badge=document.createElement("span");
+  badge.className="pill "+(status==="PASS"?"pass":status==="FAIL"?"fail":"warn");
+  badge.textContent=status;
+  const desc=document.createElement("p");
+  desc.className="muted";
+  desc.textContent=`${item.count || 0} matching log line(s). A missing pattern means NOT VERIFIED; it does not prove the subsystem failed.`;
+  box.append(title,badge,desc);
+  const messages=item.messages || [];
+  if(messages.length){
+    const pre=document.createElement("pre");
+    pre.textContent=messages.join("\n\n");
+    box.appendChild(pre);
+  } else {
+    const empty=document.createElement("p"); empty.className="muted"; empty.textContent="No matching log messages are available for this stage.";
+    box.appendChild(empty);
+  }
+  if(key==="incoming_frame_rate" && item.frame_rates_fps?.length){
+    const fps=document.createElement("p"); fps.className="muted";
+    fps.textContent="Measured FPS values: "+item.frame_rates_fps.join(", ");
+    box.appendChild(fps);
+  }
+}
+function renderEvidence(evidence) {
+  const container=$("evidenceList"); container.innerHTML="";
+  Object.entries(evidence).forEach(([key,item])=>{
+    const card=document.createElement("div"); card.className="evidence-item";
+    const top=document.createElement("div"); top.style.display="flex"; top.style.justifyContent="space-between"; top.style.gap="8px";
+    const name=document.createElement("strong"); name.style.fontSize="12px"; name.textContent=item.label || eventLabels[key] || key.replaceAll("_"," ");
+    const badge=document.createElement("span"); badge.className="pill "+(item.detected?"pass":"neutral"); badge.textContent=item.detected?"DETECTED":"NOT DETECTED";
+    top.append(name,badge);
+    const meta=document.createElement("div"); meta.className="meta"; meta.textContent=`${item.count || 0} matching line(s)`;
+    if(key==="incoming_frame_rate" && item.frame_rates_fps?.length) meta.textContent += " · FPS: "+item.frame_rates_fps.join(", ");
+    card.append(top,meta); container.appendChild(card);
+  });
+  if(!container.children.length) container.innerHTML='<div class="empty">No evidence returned.</div>';
+}
+function renderTimeline(events) {
+  const container=$("timeline"); container.innerHTML="";
+  if(!events.length){container.innerHTML='<div class="empty">No matching events found in the log.</div>';return;}
+  events.forEach(item=>{
+    const row=document.createElement("div"); row.className="event";
+    const time=document.createElement("time"); time.textContent=item.timestamp || `Line ${item.line_number}`;
+    const body=document.createElement("div");
+    const title=document.createElement("strong"); title.style.fontSize="11px"; title.textContent=item.event_label || eventLabels[item.event] || item.event;
+    const message=document.createElement("p"); message.textContent=item.message || "";
+    body.append(title,message); row.append(time,body);
+    row.dataset.search=(item.event+" "+(item.message||"")).toLowerCase();
+    container.appendChild(row);
+  });
+}
+function renderFailureSequence(sequence) {
+  const container=$("failureSequence"); container.innerHTML="";
+  sequence.forEach((stage,index)=>{
+    const row=document.createElement("div"); row.className="result-item";
+    const head=document.createElement("div"); head.style.display="flex"; head.style.justifyContent="space-between"; head.style.gap="8px";
+    const title=document.createElement("strong"); title.style.fontSize="12px"; title.textContent=`${index+1}. ${stage.stage}`;
+    const badge=document.createElement("span"); badge.className="pill "+(stage.status==="PASS"?"pass":stage.status==="FAIL"?"fail":"warn"); badge.textContent=stage.status;
+    head.append(title,badge);
+    const desc=document.createElement("p"); desc.textContent=stage.description || "";
+    const count=document.createElement("p"); count.className="muted"; count.textContent=`Matching events: ${stage.count || 0}`;
+    row.append(head,desc,count); container.appendChild(row);
+  });
+  if(!sequence.length) container.innerHTML='<div class="empty">No failure sequence returned.</div>';
+}
+
+
+function renderArchitectureDiagram(info, evidence) {
+  const container = $("cameraBlockDiagram");
+  container.innerHTML = "";
+  if (!info || !info.components) {
+    container.innerHTML = '<div class="empty">Architecture dependency data is not available.</div>';
+    return;
+  }
+  const components = info.components;
+  const dependencies = info.dependencies || {};
+  const byComponent = {};
+  Object.entries(evidence || {}).forEach(([eventId,item])=>{
+    const component = item.component;
+    if (!component) return;
+    byComponent[component] ||= {observed:0,failed:0};
+    if (item.detected) byComponent[component].observed += Number(item.count || 0);
+    if (item.detected && ["error","failure","critical"].includes(item.severity)) byComponent[component].failed += Number(item.count || 0);
+  });
+  const wrap = document.createElement("div"); wrap.className = "dependency-list";
+  Object.entries(components).forEach(([id,label])=>{
+    const row = document.createElement("div"); row.className = "dependency-row";
+    const details = byComponent[id] || {observed:0,failed:0};
+    const state = details.failed ? "FAILURE EVIDENCE" : details.observed ? "EVENTS OBSERVED" : "NOT VERIFIED";
+    const badge = document.createElement("span"); badge.className = "pill " + (details.failed ? "fail" : details.observed ? "pass" : "neutral"); badge.textContent = state;
+    const name = document.createElement("strong"); name.textContent = label;
+    const idText = document.createElement("span"); idText.className = "dependency-id"; idText.textContent = id;
+    const upstream = document.createElement("p"); upstream.className = "muted";
+    const deps = dependencies[id] || [];
+    upstream.textContent = deps.length ? "Depends on: " + deps.map(dep=>components[dep] || dep).join(", ") : "No upstream dependency defined";
+    const count = document.createElement("small"); count.textContent = `${details.observed} matching event(s)`;
+    const left = document.createElement("div"); left.className = "dependency-main"; left.append(name,idText,upstream);
+    row.append(left,count,badge); wrap.appendChild(row);
+  });
+  container.appendChild(wrap);
+  const note = document.createElement("p"); note.className = "camera-flow-caption";
+  note.textContent = "Dependencies are developer-defined in the INI file. Event counts and failure indicators are derived from the supplied log. An unobserved component is marked NOT VERIFIED, not failed.";
+  container.appendChild(note);
+}
+
+function renderAssessment(assessment) {
+  $("investigationStatus").textContent=assessment.investigation_status || "No investigation status returned.";
+  const conclusion=assessment.conclusion || {};
+  $("conclusion").innerHTML="";
+  const strong=document.createElement("strong"); strong.textContent="ROOT CAUSE: "+(conclusion.root_cause_status || "NOT CONFIRMED") + " · RELATIONSHIP: " + (assessment.relationship_status || "UNASSESSED");
+  const summary=document.createElement("p"); summary.className="muted"; summary.textContent=conclusion.summary || "No conclusion returned.";
+  $("conclusion").append(strong,summary);
+  const hypotheses=$("hypotheses"); hypotheses.innerHTML="";
+  (assessment.hypotheses || []).forEach(item=>{
+    const div=document.createElement("div"); div.className="result-item";
+    const title=document.createElement("strong"); title.style.fontSize="12px"; title.textContent=item.title;
+    const p=document.createElement("p"); p.textContent=item.description;
+    div.append(title,p); hypotheses.appendChild(div);
+  });
+  if(!hypotheses.children.length) hypotheses.innerHTML='<div class="empty">No hypotheses returned.</div>';
+  const recommendations=$("recommendationList"); recommendations.innerHTML="";
+  (assessment.recommendations || []).forEach(item=>{
+    const div=document.createElement("div"); div.className="result-item";
+    const title=document.createElement("strong"); title.style.fontSize="12px"; title.textContent=item.title;
+    const p=document.createElement("p"); p.textContent=item.action;
+    div.append(title,p); recommendations.appendChild(div);
+  });
+  if(!recommendations.children.length) recommendations.innerHTML='<div class="empty">No specific recommendations returned by the current rules.</div>';
+}
+
+$("checkConnectionBtn").addEventListener("click",async()=>{
+  const button=$("checkConnectionBtn"); setBusy(button,true,"Checking…");
+  const ok=await checkQnx(); setAction(ok?"QNX connection verified.":"QNX connection check failed.",ok?"success":"error");
+  setBusy(button,false);
+});
+$("retrieveBtn").addEventListener("click",retrieveQnxLogs);
+$("analyseComplaintBtn").addEventListener("click",analyseComplaint);
+$("complaintInput").addEventListener("keydown",event=>{
+  if(event.key==="Enter") analyseComplaint();
+});
+$("refreshSystemInfoBtn").addEventListener("click",loadQnxSystemInfo);
+$("logFile").addEventListener("change",event=>uploadLog(event.target.files[0]));
+$("clearBtn").addEventListener("click",()=>{
+  currentResult=null;rawLogText="";currentSource="";
+  $("sourceBadge").textContent="NO DATA LOADED";$("sourceBadge").className="pill neutral";
+  $("sourceStatus").textContent="Waiting for input";$("charCount").textContent="—";$("eventCount").textContent="—";
+  $("rootStatus").textContent="NOT CONFIRMED";$("metadata").textContent="No log analysed yet.";
+  $("pipelineStages").innerHTML='<div class="empty">Retrieve or upload a log to build the diagnostic sequence.</div>';
+  $("stageDetail").textContent="Select a pipeline stage to see matching log messages.";
+  $("evidenceList").innerHTML='<div class="empty">No evidence available yet.</div>';
+  $("rawLogs").textContent="No log loaded.";$("timeline").innerHTML='<div class="empty">No event timeline available.</div>';
+  $("failureSequence").innerHTML='<div class="empty">No failure sequence available.</div>';
+  $("investigationStatus").textContent="Assessment will appear after log analysis.";
+  $("conclusion").innerHTML='<strong>NOT CONFIRMED</strong><p class="muted">No diagnostic assessment available.</p>';
+  $("hypotheses").innerHTML='<div class="empty">No hypotheses available.</div>';
+  $("recommendationList").innerHTML='<div class="empty">No recommendations available.</div>';
+  renderComplaintFindings(null);
+  renderCameraBackend(null);
+  $("qnxCollectionDetails").replaceChildren();$("qnxCollectionDetails").hidden=true;
+  $("logFile").value="";setAction("Results cleared.");
+});
+$("logSearch").addEventListener("input",()=>{
+  const query=$("logSearch").value.toLowerCase();
+  $("rawLogs").textContent=query ? rawLogText.split(/\r?\n/).filter(line=>line.toLowerCase().includes(query)).join("\n") : rawLogText;
+});
+$("clearSearchBtn").addEventListener("click",()=>{$("logSearch").value="";$("rawLogs").textContent=rawLogText;});
+$("timelineSearch").addEventListener("input",()=>{
+  const query=$("timelineSearch").value.toLowerCase();
+  document.querySelectorAll(".event").forEach(row=>row.style.display=row.dataset.search.includes(query)?"grid":"none");
+});
+document.querySelectorAll(".tab").forEach(button=>{
+  button.addEventListener("click",()=>{
+    document.querySelectorAll(".tab").forEach(tab=>tab.classList.toggle("active",tab===button));
+    document.querySelectorAll(".tab-content").forEach(panel=>panel.classList.toggle("active",panel.id===button.dataset.tab));
+  });
+});
+
+checkQnx();
+loadQnxSystemInfo();
+loadArchitecture();
+</script>
+</body>
+</html>
